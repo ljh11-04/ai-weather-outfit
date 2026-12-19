@@ -1,0 +1,19 @@
+{
+  "name": "ai-weather-outfit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 天气穿搭平台：天气接口 + 多模型 OpenAI 兼容网关 + Supabase 历史记录",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "vercel:dev": "vercel dev"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
