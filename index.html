@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>今天穿什么 · 按当天天气给三套搭配</title>
+<meta name="description" content="输入城市，取当天实况温度、体感、风力、降雨概率，由大模型给出三套可直接穿的搭配和理由。" />
+<style>
+  :root{
+    --ink:#16181d; --muted:#6a6f78; --faint:#9aa0a8;
+    --bg:#f6f5f2; --card:#ffffff; --line:#e3e0da;
+    --accent:#b4552e; --accent-soft:#f3e7e0;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       -webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:20;background:rgba(246,245,242,.86);
+      backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:baseline;gap:10px;font-weight:700;letter-spacing:.5px}
+  .brand span{font-size:12px;font-weight:400;color:var(--faint);letter-spacing:1px}
+  .nav-links{display:flex;gap:26px;font-size:14px;color:var(--muted)}
+  .nav-links a:hover{color:var(--ink)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+       height:42px;padding:0 20px;border-radius:999px;background:var(--ink);color:#fff;
+       font-size:14px;border:0;cursor:pointer;white-space:nowrap;flex:0 0 auto;
+       transition:transform .15s ease,opacity .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.small{height:36px;padding:0 16px;font-size:13px}
+
+  /* hero */
+  header{padding:72px 0 40px}
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .eyebrow{font-size:12px;letter-spacing:2px;color:var(--accent);margin-bottom:18px}
+  h1{margin:0 0 20px;font-size:clamp(34px,5.4vw,56px);line-height:1.14;letter-spacing:-.5px;font-weight:700}
+  .lede{margin:0 0 28px;color:var(--muted);font-size:16.5px;max-width:30em}
+  .cta-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .meta{margin-top:18px;font-size:13px;color:var(--faint)}
+
+  /* weather card */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        box-shadow:0 18px 40px -28px rgba(22,24,29,.35)}
+  .wcard{padding:24px}
+  .whead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .wcity{font-size:14px;color:var(--muted)}
+  .wbadge{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+  .wtemp{display:flex;align-items:baseline;gap:10px;margin:14px 0 2px}
+  .wtemp b{font-size:52px;line-height:1;font-weight:600;letter-spacing:-2px}
+  .wtemp em{font-style:normal;font-size:14px;color:var(--muted)}
+  .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:18px 0 0;
+         border-top:1px solid var(--line);padding-top:14px}
+  .wgrid div{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;color:var(--muted)}
+  .wgrid div b{color:var(--ink);font-weight:600}
+  .plans{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+  .plans h4{margin:0 0 10px;font-size:12px;letter-spacing:1.5px;color:var(--faint);font-weight:600}
+  .plan{display:flex;gap:12px;padding:8px 0;font-size:13.5px}
+  .plan i{font-style:normal;color:var(--accent);font-variant-numeric:tabular-nums}
+  .plan strong{display:block;font-weight:600;font-size:13.5px}
+  .plan span{color:var(--muted);font-size:13px}
+
+  /* sections */
+  section{padding:56px 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:28px}
+  .sec-head h2{margin:0;font-size:24px;letter-spacing:-.2px}
+  .sec-head p{margin:0;color:var(--faint);font-size:13px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .step{padding:22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+  .step b{display:block;font-size:12px;color:var(--accent);letter-spacing:1px;margin-bottom:12px}
+  .step h3{margin:0 0 8px;font-size:16px}
+  .step p{margin:0;font-size:14px;color:var(--muted)}
+
+  .why{display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;align-items:start}
+  .why h2{margin:0 0 16px;font-size:24px;letter-spacing:-.2px}
+  .why p{color:var(--muted);margin:0 0 18px}
+  .reason{padding:18px 0;border-top:1px solid var(--line)}
+  .reason:first-of-type{border-top:0;padding-top:0}
+  .reason h3{margin:0 0 6px;font-size:15.5px}
+  .reason p{margin:0;font-size:14px;color:var(--muted)}
+
+  .sample{padding:28px}
+  .sample-label{font-size:12px;color:var(--faint);letter-spacing:1px;margin-bottom:16px}
+  .sample-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .outfit h4{margin:0 0 10px;font-size:15px;color:var(--accent)}
+  .outfit dl{margin:0;font-size:13.5px;color:var(--muted)}
+  .outfit dt{float:left;width:3.6em;color:var(--faint)}
+  .outfit dd{margin:0 0 4px}
+  .outfit .why-line{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+
+  .privacy{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .privacy div{padding:20px;border-radius:var(--radius);background:var(--accent-soft)}
+  .privacy h3{margin:0 0 6px;font-size:14.5px}
+  .privacy p{margin:0;font-size:13.5px;color:#6b4636}
+
+  details{border-top:1px solid var(--line);padding:16px 0}
+  details:last-of-type{border-bottom:1px solid var(--line)}
+  summary{cursor:pointer;font-size:15px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";color:var(--faint);font-weight:400}
+  details[open] summary::after{content:"–"}
+  details p{margin:10px 0 0;font-size:14px;color:var(--muted);max-width:60em}
+
+  .foot-cta{margin:24px 0 0;padding:40px;border-radius:22px;background:var(--ink);color:#fff;
+            display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+  .foot-cta h2{margin:0 0 6px;font-size:26px;letter-spacing:-.3px}
+  .foot-cta p{margin:0;color:#b6b9c0;font-size:14px}
+  .foot-cta .btn{background:#fff;color:var(--ink)}
+  footer{padding:28px 0 56px;color:var(--faint);font-size:13px;
+         display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:860px){
+    .hero{grid-template-columns:1fr;gap:32px}
+    .steps,.sample-grid,.privacy{grid-template-columns:1fr}
+    .why{grid-template-columns:1fr;gap:24px}
+    .nav-links{display:none}
+    header{padding:44px 0 24px}
+    section{padding:40px 0}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-in">
+    <a class="brand" href="/">今天穿什么<span>AI 天气穿搭</span></a>
+    <div class="nav-links">
+      <a href="#how">工作原理</a>
+      <a href="#why">为什么不是对照表</a>
+      <a href="#sample">示例输出</a>
+      <a href="#faq">常见问题</a>
+    </div>
+    <a class="btn small" href="/app">开始搭配</a>
+  </div>
+</nav>
+
+<header>
+  <div class="wrap hero">
+    <div>
+      <div class="eyebrow">天气 × 大模型</div>
+      <h1>出门前十秒，<br />决定今天穿什么</h1>
+      <p class="lede">
+        输入城市，先取当天实况——温度、体感、风力、降雨概率、紫外线；再让大模型结合你的场合和体感，
+        给出三套能直接穿的搭配，并说明为什么这么搭。
+      </p>
+      <div class="cta-row">
+        <a class="btn" href="/app">开始搭配</a>
+        <a class="btn ghost" href="#how">看看它怎么算</a>
+      </div>
+      <div class="meta">免注册 · 当天实况 · 四家模型可切换 · 记录可选存 Supabase</div>
+    </div>
+
+    <div class="card wcard">
+      <div class="whead">
+        <div class="wcity">郑州 · 河南</div>
+        <div class="wbadge">霾</div>
+      </div>
+      <div class="wtemp"><b>1℃</b><em>体感 -2℃</em></div>
+      <div class="wgrid">
+        <div><span>今日区间</span><b>-2~3℃</b></div>
+        <div><span>风</span><b>NNE 4km/h</b></div>
+        <div><span>降雨概率</span><b>13%</b></div>
+        <div><span>降雪概率</span><b>29%</b></div>
+        <div><span>湿度</span><b>58%</b></div>
+        <div><span>紫外线</span><b>1</b></div>
+      </div>
+      <div class="plans">
+        <h4>三套搭配</h4>
+        <div class="plan"><i>1</i><div><strong>稳妥通勤</strong><span>薄保暖内衣 + 中厚针织衫 / 中长羽绒服</span></div></div>
+        <div class="plan"><i>2</i><div><strong>室内外切换</strong><span>开衫 + 薄内胆，热了单穿、冷了叠穿</span></div></div>
+        <div class="plan"><i>3</i><div><strong>上课通勤专项</strong><span>深色下装 + 防水鞋，耐脏不溅水</span></div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head"><h2>三步，从天气到一套衣服</h2><p>HOW IT WORKS</p></div>
+    <div class="steps">
+      <div class="step">
+        <b>01</b>
+        <h3>填城市和条件</h3>
+        <p>城市填拼音更稳；场合、风格、怕冷怕热三个下拉框，决定建议往哪边偏。</p>
+      </div>
+      <div class="step">
+        <b>02</b>
+        <h3>抓当天实况</h3>
+        <p>后端请求 wttr.in，只留温度、体感、风力、降雨降雪概率、紫外线等十来个字段，再交给模型。</p>
+      </div>
+      <div class="step">
+        <b>03</b>
+        <h3>流式返回三套搭配</h3>
+        <p>每套写清上装、下装、外套、鞋、配饰和理由，文字边生成边显示，不用等整段写完。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="why">
+  <div class="wrap why">
+    <div>
+      <h2>为什么不是一张<br />温度对照表</h2>
+      <p>“几度穿几件”只能回答一个维度。真正让人纠结的，是下面这三件事。</p>
+      <a class="btn ghost" href="/app">拿今天的天气试一下</a>
+    </div>
+    <div>
+      <div class="reason">
+        <h3>体感不是气温</h3>
+        <p>1℃ 遇上 4km/h 北风，体感是 -2℃。同样的数字，站在风口和背风处是两种穿法。</p>
+      </div>
+      <div class="reason">
+        <h3>同一温度，场合不同</h3>
+        <p>上课久坐要方便增减，户外要防风，面试要收得住——一套温度表给不出三种答案。</p>
+      </div>
+      <div class="reason">
+        <h3>雨雪和紫外线改的是配件</h3>
+        <p>鞋要不要防水、要不要带伞、要不要帽子，温度看不出来，得看概率和指数。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sample">
+  <div class="wrap">
+    <div class="sec-head"><h2>输出长这样</h2><p>SAMPLE</p></div>
+    <div class="card sample">
+      <div class="sample-label">示例模式输出（未配置模型密钥时由本地规则生成，结构一致，措辞不同）</div>
+      <div class="sample-grid">
+        <div class="outfit">
+          <h4>第1套｜稳妥通勤</h4>
+          <dl>
+            <dt>上装</dt><dd>薄款保暖内衣 + 中厚针织衫</dd>
+            <dt>下装</dt><dd>直筒长裤（内可加薄秋裤）</dd>
+            <dt>外套</dt><dd>中长羽绒服或羊绒大衣</dd>
+            <dt>鞋</dt><dd>皮靴或厚底运动鞋</dd>
+            <dt>配饰</dt><dd>围巾、薄手套</dd>
+          </dl>
+          <div class="why-line">体感 -2℃，-2~3℃，这身按最低温配的，白天偏热时脱掉外套就够。</div>
+        </div>
+        <div class="outfit">
+          <h4>第2套｜室内外切换</h4>
+          <dl>
+            <dt>上装</dt><dd>开衫或拉链款，热了能单穿</dd>
+            <dt>下装</dt><dd>有弹性的长裤，久坐不勒</dd>
+            <dt>外套</dt><dd>薄羽绒内胆 + 轻薄外层</dd>
+            <dt>鞋</dt><dd>轻便运动鞋</dd>
+            <dt>配饰</dt><dd>能装下外套的托特包</dd>
+          </dl>
+          <div class="why-line">教室和室外温差大，三层穿法随时增减，比一件厚衣服好调。</div>
+        </div>
+        <div class="outfit">
+          <h4>第3套｜上课通勤专项</h4>
+          <dl>
+            <dt>上装</dt><dd>薄款保暖内衣 + 中厚针织衫</dd>
+            <dt>下装</dt><dd>深色直筒长裤，更耐脏</dd>
+            <dt>外套</dt><dd>中长羽绒服</dd>
+            <dt>鞋</dt><dd>短靴或深色运动鞋</dd>
+            <dt>配饰</dt><dd>围巾、薄手套</dd>
+          </dl>
+          <div class="why-line">简约取向，颜色控制在三色内，早上不用想搭配，直接穿。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="sec-head"><h2>数据与隐私</h2><p>DATA</p></div>
+    <div class="privacy">
+      <div>
+        <h3>天气</h3>
+        <p>来自 wttr.in，免密钥。中文城市名不稳定，用拼音；接口超时可在页面手动填温度继续。</p>
+      </div>
+      <div>
+        <h3>密钥</h3>
+        <p>四家模型的 Key 只放在服务端环境变量，前端拿不到，也不会进 Git 仓库。</p>
+      </div>
+      <div>
+        <h3>记录</h3>
+        <p>可选写入你自己的 Supabase 表；不配置就只存在进程内存，重启即清空。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="sec-head"><h2>常见问题</h2><p>FAQ</p></div>
+    <details>
+      <summary>一定要配大模型密钥吗？</summary>
+      <p>不用。没配置时进入示例模式，用本地规则生成样板，流程照样跑通；页面、记录里都会标明“示例模式”，不冒充模型输出。配好 DOUBAO_API_KEY 等任一密钥即可切换为真实调用。</p>
+    </details>
+    <details>
+      <summary>中文城市名查不到怎么办？</summary>
+      <p>填拼音，例如 Zhengzhou、Harbin。仍失败就展开页面上的“手动填温度”，天气接口不通时功能依旧可测。</p>
+    </details>
+    <details>
+      <summary>支持哪些模型？</summary>
+      <p>豆包（火山方舟）、DeepSeek、通义千问 DashScope、Kimi。四家都提供 OpenAI 兼容网关，代码里一张 modelConfigMap 配好 baseURL、apiKey、model，就能用同一段请求逻辑切换。</p>
+    </details>
+    <details>
+      <summary>部署在哪里？</summary>
+      <p>Vercel。api/ 目录下的文件自动成为 Serverless Function，index.html 与 app.html 作为静态页；环境变量在 Vercel 项目设置里填一次即可。</p>
+    </details>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="foot-cta">
+    <div>
+      <h2>现在就查一套今天的搭配</h2>
+      <p>十秒出结果，不满意就换个模型再来一次。</p>
+    </div>
+    <a class="btn" href="/app">开始搭配</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <footer>
+    <div>© 2026 今天穿什么</div>
+    <div>Node + Vercel Serverless · 天气 wttr.in · 模型 OpenAI 兼容网关 · 记录 Supabase</div>
+  </footer>
+</div>
+
+</body>
+</html>
